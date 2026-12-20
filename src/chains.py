@@ -52,7 +52,7 @@ def _should_use_mock() -> bool:
 def _get_gemini_llm():
     from langchain_google_genai import ChatGoogleGenerativeAI
 
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     return ChatGoogleGenerativeAI(model=model_name, temperature=0.0)
 
 
