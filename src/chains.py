@@ -20,7 +20,10 @@ EXTRACT_PROMPT = ChatPromptTemplate.from_messages(
         (
             "system",
             "You extract factual candidate details from a resume into a strict schema. "
-            "Never invent skills, years, or projects that are not explicitly stated.",
+            "Never invent skills, years, or projects that are not explicitly stated. "
+            "Preserve exact AI developer tools (such as 'Claude Code', 'Cursor', 'Codex') "
+            "and frameworks in skills rather than merging 'Claude Code' into 'Claude'. "
+            "Also mention software/front-end/systems engineering years in the summary.",
         ),
         ("human", "Resume text:\n{resume_text}"),
     ]
@@ -93,6 +96,7 @@ def _mock_extract_candidate(resume_text: str) -> CandidateProfile:
 
     lower = resume_text.lower()
     known_skills = [
+        "Claude Code",
         "Python",
         "FastAPI",
         "Pydantic",
