@@ -1,0 +1,106 @@
+"""Async FastAPI service exposing LlamaIndex indexing, LangGraph triage, and audit logs."""
+
+from __future__ import annotations
+
+import os
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, Dict, List
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+from src.audit import AuditLogger
+from src.graph import TriageWorkflow
+from src.retrieval import RubricRetriever
+from src.schemas import HumanReviewInput, TriageRequest, TriageResponse
+
+load_dotenv()
+
+
+class RubricIndexRequest(BaseModel):
+    """Payload to index a rubric from raw markdown/text."""
+
+    rubric_id: str = Field(..., min_length=1)
+    content: str = Field(..., min_length=20)
+
+
+class AppContainer:
+    """Holds shared retriever, audit logger, and LangGraph workflow."""
+
+    def __init__(self, db_path: str | Path | None = None) -> None:
+        resolved_db = db_path or os.getenv("AUDIT_DB_PATH", "data/audit.db")
+        self.retriever = RubricRetriever()
+        self.audit_logger = AuditLogger(resolved_db)
+        self.workflow = TriageWorkflow(self.retriever, self.audit_logger)
+
+        sample_rubric = Path("data/sample_rubric.md")
+        if sample_rubric.exists():
+            self.retriever.index_file("ai_engineer_v1", sample_rubric)
+
+
+def create_app(db_path: str | Path | None = None) -> FastAPI:
+    """Application factory for production and test isolation."""
+    container = AppContainer(db_path=db_path)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+
+    app = FastAPI(
+        title="Rubric Triage Agent",
+        description="Candidate & Rubric Triage API powered by LlamaIndex, LangChain, LangGraph, and FastAPI.",
+        version="1.0.0",
+        lifespan=lifespan,
+    )
+    app.state.container = container
+
+    ui_file = Path(__file__).resolve().parent / "static" / "index.html"
+
+    @app.get("/", response_class=HTMLResponse)
+    async def serve_ui() -> HTMLResponse:
+        return HTMLResponse(ui_file.read_text(encoding="utf-8"))
+
+    @app.get("/health")
+    async def health() -> Dict[str, str]:
+        return {"status": "ok"}
+
+    @app.post("/rubrics/index")
+    async def index_rubric(req: RubricIndexRequest) -> Dict[str, Any]:
+        chunks = container.retriever.index_markdown_or_text(req.rubric_id, req.content)
+        return {"rubric_id": req.rubric_id, "chunks_indexed": chunks}
+
+    @app.post("/triage", response_model=TriageResponse)
+    async def start_triage(req: TriageRequest) -> TriageResponse:
+        thread_id = req.candidate_id or str(uuid.uuid4())
+        try:
+            return await container.workflow.start(
+                thread_id=thread_id,
+                rubric_id=req.rubric_id,
+                resume_text=req.resume_text,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/triage/{thread_id}/review", response_model=TriageResponse)
+    async def submit_human_review(
+        thread_id: str, review: HumanReviewInput
+    ) -> TriageResponse:
+        try:
+            return await container.workflow.resume_human_review(thread_id, review)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/audit")
+    async def list_audit(limit: int = 50) -> List[Dict[str, Any]]:
+        return container.audit_logger.list_entries(limit=limit)
+
+    return app
+
+
+app = create_app()

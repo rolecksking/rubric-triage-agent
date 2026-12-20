@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: rubric-triage-agent
+    runtime: docker
+    plan: free
+    envVars:
+      - key: USE_MOCK_LLM
+        value: "true"
+      - key: AUDIT_DB_PATH
+        value: "/tmp/audit.db"

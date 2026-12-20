@@ -1,0 +1,27 @@
+[
+  {
+    "id": "strong_ai_engineer",
+    "expected_outcome": "SHORTLIST",
+    "resume_text": "King Uzoma\nLagos, Nigeria\n3 years of AI engineering. Built and shipped Invoice Checker and Teleprompter: Smart Voice.\nSkills: Python, FastAPI, Pydantic, Instructor, Gemini, Claude, LangChain, LangGraph, LlamaIndex, RAG, pgvector, Qdrant, MCP, vLLM, LoRA, Llama, Qwen, PostgreSQL, pytest, Docker."
+  },
+  {
+    "id": "borderline_needs_review",
+    "expected_outcome": "PENDING_HUMAN_REVIEW",
+    "resume_text": "Adaeze Okafor\nLagos, Nigeria\n2 years of Python backend and LLM experience.\nSkills: Python, FastAPI, Gemini, Pydantic, RAG, PostgreSQL, pytest.\nBuilt internal document tools."
+  },
+  {
+    "id": "missing_ai_stack_reject",
+    "expected_outcome": "REJECT",
+    "resume_text": "John Doe\nRemote\n4 years of Java enterprise backend and Excel reporting.\nSkills: Java, Excel."
+  },
+  {
+    "id": "hard_blocker_non_english",
+    "expected_outcome": "REJECT",
+    "resume_text": "Carlos Mendez\nMadrid\n4 years of AI engineering. Spanish only, no English.\nSkills: Python, FastAPI, Pydantic, Gemini, LangChain, LangGraph, LlamaIndex, RAG, pgvector, vLLM, Llama."
+  },
+  {
+    "id": "strong_agentic_no_serving",
+    "expected_outcome": "SHORTLIST",
+    "resume_text": "Tunde Bakare\nLagos, Nigeria\n3 years of AI engineering. Shipped Collab Docs and PlumbQuote AI.\nSkills: Python, FastAPI, Pydantic, Instructor, Claude, LangChain, LangGraph, LlamaIndex, RAG, Qdrant, MCP, PostgreSQL, pytest."
+  }
+]

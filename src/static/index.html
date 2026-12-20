@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rubric Triage Agent — LangGraph + LlamaIndex + LangChain</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #3b82f6;
+      --blue-hover: #2563eb;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--panel);
+    }
+    .brand h1 { font-size: 20px; font-weight: 700; }
+    .brand p { font-size: 13px; color: var(--muted); }
+    .stack-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.15);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+    main {
+      max-width: 1280px;
+      margin: 24px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 22px;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .panel h2 { font-size: 16px; font-weight: 700; }
+    label { font-size: 13px; font-weight: 600; color: var(--muted); display: block; margin-bottom: 6px; }
+    textarea, input, select {
+      width: 100%;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 150px; }
+    .samples { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 9px 14px;
+      transition: background 0.15s ease;
+    }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: var(--blue-hover); }
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+    .btn-secondary:hover { border-color: var(--blue); }
+    .btn-approve { background: #16a34a; color: #fff; }
+    .btn-reject { background: #dc2626; color: #fff; }
+    .status-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      gap: 12px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+    .badge-SHORTLIST { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+    .badge-PENDING_HUMAN_REVIEW { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+    .badge-REJECT { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
+    .score-big { font-size: 28px; font-weight: 800; }
+    .criterion {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .criterion-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .bar-bg {
+      height: 6px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .bar-fill { height: 100%; background: var(--blue); }
+    .meta-text { font-size: 12px; color: var(--muted); }
+    .hitl-box {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid var(--amber);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tabs { display: flex; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab-btn { background: transparent; color: var(--muted); padding: 6px 12px; }
+    .tab-btn.active { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .hidden { display: none; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Rubric Triage Agent</h1>
+      <p>Stateful candidate evaluation with hybrid retrieval, deterministic scoring, and human-in-the-loop pause/resume</p>
+    </div>
+    <div class="stack-pills">
+      <span class="pill">LangGraph</span>
+      <span class="pill">LlamaIndex (Vector + BM25)</span>
+      <span class="pill">LangChain + Pydantic</span>
+      <span class="pill">FastAPI + SQLite</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT PANEL: INPUTS -->
+    <section class="panel">
+      <div>
+        <h2>1. Load Sample or Paste Resume</h2>
+        <p class="meta-text" style="margin-top:4px;">Click a sample to test each LangGraph branch instantly:</p>
+        <div class="samples" style="margin-top:10px;">
+          <button class="btn-secondary" onclick="loadSample('strong')">Strong Match (Shortlist)</button>
+          <button class="btn-secondary" onclick="loadSample('borderline')">Borderline (Human Review)</button>
+          <button class="btn-secondary" onclick="loadSample('blocker')">Hard Blocker (Reject)</button>
+          <button class="btn-secondary" onclick="loadSample('reject')">Skill Gap (Reject)</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="rubricId">Target Rubric ID</label>
+        <input id="rubricId" value="ai_engineer_v1" />
+      </div>
+
+      <div>
+        <label for="resumeText">Candidate Resume Text</label>
+        <textarea id="resumeText" placeholder="Paste candidate resume text here..."></textarea>
+      </div>
+
+      <button class="btn-primary" id="runBtn" onclick="runTriage()">Run LangGraph Triage</button>
+
+      <details style="margin-top:6px;">
+        <summary style="cursor:pointer; font-size:13px; color:var(--muted); font-weight:600;">Index a Custom Job Rubric (LlamaIndex)</summary>
+        <div style="margin-top:10px; display:flex; flex-direction:column; gap:10px;">
+          <input id="newRubricId" placeholder="e.g., senior_backend_v2" />
+          <textarea id="newRubricContent" style="min-height:100px;" placeholder="Paste markdown or text rubric..."></textarea>
+          <button class="btn-secondary" onclick="indexRubric()">Index Rubric into LlamaIndex</button>
+          <div id="indexMsg" class="meta-text"></div>
+        </div>
+      </details>
+    </section>
+
+    <!-- RIGHT PANEL: RESULTS & AUDIT -->
+    <section class="panel">
+      <div class="tabs">
+        <button class="tab-btn active" id="tabResultBtn" onclick="showTab('result')">Live Triage Result</button>
+        <button class="tab-btn" id="tabAuditBtn" onclick="showTab('audit')">Audit Log (SQLite)</button>
+      </div>
+
+      <div id="resultTab">
+        <div id="emptyState" class="meta-text" style="padding: 36px 10px; text-align:center;">
+          Select a sample resume on the left and click <strong>Run LangGraph Triage</strong> to watch the pipeline run.
+        </div>
+
+        <div id="resultContent" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="status-banner">
+            <div>
+              <div id="resName" style="font-size:18px; font-weight:800;"></div>
+              <div id="resThread" class="meta-text"></div>
+              <div style="margin-top:8px;"><span id="resBadge" class="badge"></span></div>
+            </div>
+            <div style="text-align:right;">
+              <div class="meta-text">Weighted Score</div>
+              <div id="resScore" class="score-big">0</div>
+            </div>
+          </div>
+
+          <!-- HITL Pause Box -->
+          <div id="hitlBox" class="hitl-box hidden">
+            <div style="font-weight:700; color:#fbbf24;">LangGraph Paused: Human-in-the-Loop Review Required</div>
+            <div id="hitlUncertainties" class="meta-text" style="color:#fde68a;"></div>
+            <input id="reviewerName" value="hiring_lead" placeholder="Reviewer name" />
+            <input id="reviewerNotes" placeholder="Decision notes (e.g., Verify RAG depth in tech screen)" />
+            <div style="display:flex; gap:10px;">
+              <button class="btn-approve" onclick="submitReview('SHORTLIST')">Approve &rarr; Shortlist</button>
+              <button class="btn-reject" onclick="submitReview('REJECT')">Reject Candidate</button>
+            </div>
+          </div>
+
+          <div>
+            <h3 style="font-size:14px; margin-bottom:8px;">Criterion Breakdown</h3>
+            <div id="criteriaList"></div>
+          </div>
+
+          <div>
+            <h3 style="font-size:14px; margin-bottom:8px;">Cited Rubric Passages (LlamaIndex Hybrid Search)</h3>
+            <div id="citationsList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="auditTab" class="hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Candidate</th>
+              <th>Outcome</th>
+              <th>Score</th>
+              <th>Reviewer</th>
+            </tr>
+          </thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLES = {
+      strong: `King Uzoma\nLagos, Nigeria\n3 years of AI engineering. Built and shipped Invoice Checker and Teleprompter: Smart Voice.\nSkills: Python, FastAPI, Pydantic, Instructor, Gemini, Claude, LangChain, LangGraph, LlamaIndex, RAG, pgvector, Qdrant, MCP, vLLM, LoRA, Llama, Qwen, PostgreSQL, pytest, Docker.`,
+      borderline: `Adaeze Okafor\nLagos, Nigeria\n2 years of Python backend and LLM experience.\nSkills: Python, FastAPI, Gemini, Pydantic, RAG, PostgreSQL, pytest.\nBuilt internal document tools.`,
+      blocker: `Carlos Mendez\nMadrid\n4 years of AI engineering. Spanish only, no English.\nSkills: Python, FastAPI, Pydantic, Gemini, LangChain, LangGraph, LlamaIndex, RAG, pgvector, vLLM, Llama.`,
+      reject: `John Doe\nRemote\n4 years of Java enterprise backend and Excel reporting.\nSkills: Java, Excel.`
+    };
+
+    let currentThreadId = null;
+
+    function loadSample(key) {
+      document.getElementById("resumeText").value = SAMPLES[key];
+    }
+
+    function showTab(tab) {
+      const isResult = tab === "result";
+      document.getElementById("resultTab").classList.toggle("hidden", !isResult);
+      document.getElementById("auditTab").classList.toggle("hidden", isResult);
+      document.getElementById("tabResultBtn").classList.toggle("active", isResult);
+      document.getElementById("tabAuditBtn").classList.toggle("active", !isResult);
+      if (!isResult) loadAudit();
+    }
+
+    async function runTriage() {
+      const resumeText = document.getElementById("resumeText").value.trim();
+      const rubricId = document.getElementById("rubricId").value.trim() || "ai_engineer_v1";
+      if (resumeText.length < 20) {
+        alert("Please enter at least 20 characters of resume text (or click a sample button).");
+        return;
+      }
+      const btn = document.getElementById("runBtn");
+      btn.textContent = "Running LangGraph...";
+      btn.disabled = true;
+      try {
+        const res = await fetch("/triage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rubric_id: rubricId, resume_text: resumeText })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Request failed");
+        renderResult(data);
+        showTab("result");
+      } catch (err) {
+        alert("Error: " + err.message);
+      } finally {
+        btn.textContent = "Run LangGraph Triage";
+        btn.disabled = false;
+      }
+    }
+
+    function renderResult(data) {
+      currentThreadId = data.thread_id;
+      document.getElementById("emptyState").classList.add("hidden");
+      const container = document.getElementById("resultContent");
+      container.classList.remove("hidden");
+
+      document.getElementById("resName").textContent = data.candidate_name;
+      document.getElementById("resThread").textContent = `Thread: ${data.thread_id} · Rubric: ${data.rubric_id}`;
+      document.getElementById("resScore").textContent = data.weighted_score.toFixed(1);
+
+      const badge = document.getElementById("resBadge");
+      badge.textContent = data.outcome;
+      badge.className = "badge badge-" + data.outcome;
+
+      const hitl = document.getElementById("hitlBox");
+      if (data.outcome === "PENDING_HUMAN_REVIEW") {
+        hitl.classList.remove("hidden");
+        document.getElementById("hitlUncertainties").textContent =
+          "Flagged uncertainties: " + (data.uncertainties.join(" | ") || "Borderline weighted score");
+      } else {
+        hitl.classList.add("hidden");
+      }
+
+      document.getElementById("criteriaList").innerHTML = data.criteria.map(c => `
+        <div class="criterion">
+          <div class="criterion-top">
+            <span>${c.criterion} ${c.is_hard_blocker ? '<span style="color:#f87171;">(Hard Blocker)</span>' : ''}</span>
+            <span>${Math.round(c.met_score * 100)}% (w=${c.weight})</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${c.met_score * 100}%"></div></div>
+          <div class="meta-text">${c.evidence} · <em>Citation: ${c.citation}</em></div>
+        </div>
+      `).join("");
+
+      document.getElementById("citationsList").innerHTML = data.citations.map(p => `
+        <div class="criterion">
+          <div class="criterion-top"><span>Section: ${p.section}</span><span>Score: ${p.score}</span></div>
+          <div class="meta-text">${p.text}</div>
+        </div>
+      `).join("");
+    }
+
+    async function submitReview(decision) {
+      if (!currentThreadId) return;
+      const reviewer = document.getElementById("reviewerName").value.trim() || "hiring_lead";
+      const notes = document.getElementById("reviewerNotes").value.trim();
+      const res = await fetch(`/triage/${currentThreadId}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision, reviewer, notes })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert("Review error: " + (data.detail || "Unknown error"));
+        return;
+      }
+      renderResult(data);
+    }
+
+    async function indexRubric() {
+      const rubric_id = document.getElementById("newRubricId").value.trim();
+      const content = document.getElementById("newRubricContent").value.trim();
+      const msg = document.getElementById("indexMsg");
+      if (!rubric_id || content.length < 20) {
+        msg.textContent = "Provide a rubric ID and at least 20 characters.";
+        return;
+      }
+      const res = await fetch("/rubrics/index", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rubric_id, content })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById("rubricId").value = rubric_id;
+        msg.textContent = `Indexed ${data.chunks_indexed} chunks into '${rubric_id}'.`;
+      } else {
+        msg.textContent = "Error: " + (data.detail || "Failed");
+      }
+    }
+
+    async function loadAudit() {
+      const res = await fetch("/audit");
+      const rows = await res.json();
+      const body = document.getElementById("auditBody");
+      if (!rows.length) {
+        body.innerHTML = '<tr><td colspan="4" class="meta-text">No completed triage records yet.</td></tr>';
+        return;
+      }
+      body.innerHTML = rows.map(r => `
+        <tr>
+          <td><strong>${r.candidate_name}</strong></td>
+          <td><span class="badge badge-${r.outcome}">${r.outcome}</span></td>
+          <td>${Number(r.weighted_score).toFixed(1)}</td>
+          <td>${r.human_reviewer || "Auto"}</td>
+        </tr>
+      `).join("");
+    }
+
+    loadSample("strong");
+  </script>
+</body>
+</html>
