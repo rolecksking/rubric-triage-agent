@@ -448,12 +448,15 @@
     };
 
     let activeRubricId = "ai_engineer_v1";
+    let jobMode = "upload";
+    let lastSavedJobText = "";
     let resumeMode = "upload";
     let queuedFiles = [];
     let batchResults = [];
     let selectedIndex = 0;
 
     function setJobMode(mode) {
+      jobMode = mode;
       const isUpload = mode === "upload";
       document.getElementById("jobUploadWrap").classList.toggle("hidden", !isUpload);
       document.getElementById("jobPasteWrap").classList.toggle("hidden", isUpload);
@@ -507,6 +510,7 @@
       });
       if (!res.ok) return alert("Could not save job description.");
       activeRubricId = id;
+      lastSavedJobText = content;
       document.getElementById("jobStatus").innerHTML = `Loaded: <strong>Custom Job Description</strong>`;
     }
 
@@ -542,6 +546,10 @@
       btn.disabled = true;
       btn.textContent = "Screening...";
       try {
+        const pastedJob = document.getElementById("jobPasteText").value.trim();
+        if (jobMode === "paste" && pastedJob.length >= 20 && pastedJob !== lastSavedJobText) {
+          await savePastedJob();
+        }
         if (resumeMode === "upload" && queuedFiles.length > 0) {
           const form = new FormData();
           form.append("rubric_id", activeRubricId);
