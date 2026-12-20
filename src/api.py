@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -9,7 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -26,6 +27,17 @@ class RubricIndexRequest(BaseModel):
 
     rubric_id: str = Field(..., min_length=1)
     content: str = Field(..., min_length=20)
+
+
+def _extract_upload_text(filename: str, raw_bytes: bytes) -> str:
+    """Extract plain text from uploaded .pdf, .md, or .txt files."""
+    lower = (filename or "").lower()
+    if lower.endswith(".pdf"):
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(raw_bytes))
+        return "\n\n".join(page.extract_text() or "" for page in reader.pages).strip()
+    return raw_bytes.decode("utf-8", errors="ignore").strip()
 
 
 class AppContainer:
@@ -73,6 +85,18 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         chunks = container.retriever.index_markdown_or_text(req.rubric_id, req.content)
         return {"rubric_id": req.rubric_id, "chunks_indexed": chunks}
 
+    @app.post("/rubrics/upload")
+    async def upload_rubric(
+        rubric_id: str = Form("custom_role"),
+        file: UploadFile = File(...),
+    ) -> Dict[str, Any]:
+        raw_bytes = await file.read()
+        text = _extract_upload_text(file.filename or "rubric.txt", raw_bytes)
+        if len(text) < 20:
+            raise HTTPException(status_code=400, detail="Uploaded job description is too short or unreadable.")
+        chunks = container.retriever.index_markdown_or_text(rubric_id, text)
+        return {"rubric_id": rubric_id, "filename": file.filename, "chunks_indexed": chunks}
+
     @app.post("/triage", response_model=TriageResponse)
     async def start_triage(req: TriageRequest) -> TriageResponse:
         thread_id = req.candidate_id or str(uuid.uuid4())
@@ -84,6 +108,30 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/triage/upload")
+    async def upload_resumes_batch(
+        rubric_id: str = Form("ai_engineer_v1"),
+        files: List[UploadFile] = File(...),
+    ) -> Dict[str, Any]:
+        results: List[TriageResponse] = []
+        skipped: List[Dict[str, str]] = []
+        for upload in files:
+            raw_bytes = await upload.read()
+            text = _extract_upload_text(upload.filename or "resume.txt", raw_bytes)
+            if len(text) < 20:
+                skipped.append({"filename": upload.filename or "unknown", "reason": "Empty or unreadable file"})
+                continue
+            try:
+                res = await container.workflow.start(
+                    thread_id=str(uuid.uuid4()),
+                    rubric_id=rubric_id,
+                    resume_text=text,
+                )
+                results.append(res)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return {"results": [r.model_dump() for r in results], "skipped": skipped}
 
     @app.post("/triage/{thread_id}/review", response_model=TriageResponse)
     async def submit_human_review(

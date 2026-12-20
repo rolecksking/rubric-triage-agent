@@ -3,20 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rubric Triage Agent — LangGraph + LlamaIndex + LangChain</title>
+  <title>Candidate Screener — AI Resume &amp; Job Match</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --blue: #3b82f6;
-      --blue-hover: #2563eb;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --soft: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --green: #16a34a;
+      --green-soft: #dcfce7;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -27,263 +30,416 @@
       min-height: 100vh;
     }
     header {
+      background: var(--card);
       border-bottom: 1px solid var(--border);
-      padding: 16px 28px;
+      padding: 18px 28px;
+    }
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      background: var(--panel);
     }
-    .brand h1 { font-size: 20px; font-weight: 700; }
-    .brand p { font-size: 13px; color: var(--muted); }
-    .stack-pills { display: flex; gap: 8px; flex-wrap: wrap; }
-    .pill {
-      font-size: 12px;
+    .brand h1 { font-size: 21px; font-weight: 800; color: var(--text); }
+    .brand p { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+    .how-pill {
+      font-size: 12.5px;
       font-weight: 600;
-      padding: 4px 10px;
+      color: var(--blue);
+      background: var(--blue-soft);
+      padding: 6px 12px;
       border-radius: 999px;
-      background: rgba(59, 130, 246, 0.15);
-      color: #93c5fd;
-      border: 1px solid rgba(59, 130, 246, 0.35);
     }
     main {
-      max-width: 1280px;
+      max-width: 1240px;
       margin: 24px auto;
-      padding: 0 20px 40px;
+      padding: 0 20px 48px;
       display: grid;
-      grid-template-columns: 1fr 1.15fr;
-      gap: 22px;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 24px;
+      align-items: start;
     }
-    @media (max-width: 960px) {
-      main { grid-template-columns: 1fr; }
-    }
-    .panel {
-      background: var(--panel);
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 18px;
     }
-    .panel h2 { font-size: 16px; font-weight: 700; }
-    label { font-size: 13px; font-weight: 600; color: var(--muted); display: block; margin-bottom: 6px; }
-    textarea, input, select {
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--blue);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-title { font-size: 16px; font-weight: 700; }
+    .helper { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      background: var(--soft);
+      padding: 20px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dropzone.dragover {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+    .dropzone-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .dropzone-sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+    .action-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 10px;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 8px 14px;
+      transition: all 0.15s ease;
+    }
+    .btn-primary {
+      background: var(--blue);
+      color: #fff;
+      padding: 12px 18px;
+      font-size: 14.5px;
       width: 100%;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-soft {
       background: var(--card);
       color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      padding: 6px 11px;
+    }
+    .btn-soft:hover { border-color: var(--blue); color: var(--blue); }
+    .btn-approve { background: var(--green); color: #fff; }
+    .btn-reject { background: var(--red); color: #fff; }
+    .mode-switch {
+      display: inline-flex;
+      background: var(--soft);
+      padding: 3px;
+      border-radius: 8px;
+      gap: 4px;
+    }
+    .mode-btn {
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+    .mode-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+    textarea, input {
+      width: 100%;
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 12px;
       font-size: 13.5px;
       font-family: inherit;
-    }
-    textarea { resize: vertical; min-height: 150px; }
-    .samples { display: flex; gap: 8px; flex-wrap: wrap; }
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 8px;
-      font-weight: 600;
-      font-size: 13px;
-      padding: 9px 14px;
-      transition: background 0.15s ease;
-    }
-    .btn-primary { background: var(--blue); color: #fff; }
-    .btn-primary:hover { background: var(--blue-hover); }
-    .btn-secondary {
       background: var(--card);
       color: var(--text);
-      border: 1px solid var(--border);
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    .file-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
       font-size: 12px;
-      padding: 6px 10px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
     }
-    .btn-secondary:hover { border-color: var(--blue); }
-    .btn-approve { background: #16a34a; color: #fff; }
-    .btn-reject { background: #dc2626; color: #fff; }
-    .status-banner {
+    .tabs {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      gap: 12px;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
     }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 8px;
+    }
+    .tab-btn.active {
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+    .hidden { display: none !important; }
     .badge {
       display: inline-block;
-      padding: 5px 12px;
+      padding: 4px 11px;
       border-radius: 999px;
       font-size: 12px;
-      font-weight: 800;
-      letter-spacing: 0.5px;
+      font-weight: 700;
     }
-    .badge-SHORTLIST { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
-    .badge-PENDING_HUMAN_REVIEW { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
-    .badge-REJECT { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
-    .score-big { font-size: 28px; font-weight: 800; }
-    .criterion {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 10px;
-    }
-    .criterion-top {
+    .badge-SHORTLIST { background: var(--green-soft); color: #166534; }
+    .badge-PENDING_HUMAN_REVIEW { background: var(--amber-soft); color: #92400e; }
+    .badge-REJECT { background: var(--red-soft); color: #991b1b; }
+    .batch-list { display: flex; flex-direction: column; gap: 8px; }
+    .batch-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 13.5px;
-      font-weight: 700;
-      margin-bottom: 4px;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      background: var(--card);
     }
-    .bar-bg {
-      height: 6px;
-      background: #0f172a;
-      border-radius: 999px;
-      overflow: hidden;
-      margin: 6px 0;
-    }
-    .bar-fill { height: 100%; background: var(--blue); }
-    .meta-text { font-size: 12px; color: var(--muted); }
-    .hitl-box {
-      background: rgba(245, 158, 11, 0.1);
-      border: 1px solid var(--amber);
+    .batch-item.selected { border-color: var(--blue); background: var(--blue-soft); }
+    .summary-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--soft);
       border-radius: 12px;
-      padding: 14px;
+      padding: 16px 18px;
+      gap: 12px;
+    }
+    .score-circle {
+      text-align: right;
+    }
+    .score-val { font-size: 28px; font-weight: 800; color: var(--text); }
+    .review-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-left: 4px solid var(--amber);
+      border-radius: 12px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
-    .tabs { display: flex; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-    .tab-btn { background: transparent; color: var(--muted); padding: 6px 12px; }
-    .tab-btn.active { background: var(--card); color: var(--text); border: 1px solid var(--border); }
-    .hidden { display: none; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); }
+    .req-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      background: var(--card);
+    }
+    .req-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+    .bar-bg {
+      height: 6px;
+      background: var(--soft);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 7px 0;
+    }
+    .bar-fill { height: 100%; background: var(--blue); border-radius: 999px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">
-      <h1>Rubric Triage Agent</h1>
-      <p>Stateful candidate evaluation with hybrid retrieval, deterministic scoring, and human-in-the-loop pause/resume</p>
-    </div>
-    <div class="stack-pills">
-      <span class="pill">LangGraph</span>
-      <span class="pill">LlamaIndex (Vector + BM25)</span>
-      <span class="pill">LangChain + Pydantic</span>
-      <span class="pill">FastAPI + SQLite</span>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Candidate Screener</h1>
+        <p>Upload a job description and resumes to see who fits, what's missing, and who needs your review.</p>
+      </div>
+      <span class="how-pill">Supports PDF, TXT &amp; Folder Upload</span>
     </div>
   </header>
 
   <main>
-    <!-- LEFT PANEL: INPUTS -->
-    <section class="panel">
+    <!-- LEFT COLUMN: JOB + RESUMES -->
+    <section class="card">
+      <!-- STEP 1: JOB DESCRIPTION -->
       <div>
-        <h2>1. Load Sample or Paste Resume</h2>
-        <p class="meta-text" style="margin-top:4px;">Click a sample to test each LangGraph branch instantly:</p>
-        <div class="samples" style="margin-top:10px;">
-          <button class="btn-secondary" onclick="loadSample('strong')">Strong Match (Shortlist)</button>
-          <button class="btn-secondary" onclick="loadSample('borderline')">Borderline (Human Review)</button>
-          <button class="btn-secondary" onclick="loadSample('blocker')">Hard Blocker (Reject)</button>
-          <button class="btn-secondary" onclick="loadSample('reject')">Skill Gap (Reject)</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div class="step-header">
+            <span class="step-num">1</span>
+            <div>
+              <div class="step-title">Job Description</div>
+              <div class="helper" id="jobStatus">Using sample role: <strong>Applied AI Engineer</strong></div>
+            </div>
+          </div>
+          <div class="mode-switch">
+            <button class="mode-btn active" id="jobDropBtn" onclick="setJobMode('upload')">Upload File</button>
+            <button class="mode-btn" id="jobPasteBtn" onclick="setJobMode('paste')">Paste Text</button>
+          </div>
+        </div>
+
+        <div id="jobUploadWrap" style="margin-top:12px;">
+          <div class="dropzone" id="jobDropzone" onclick="document.getElementById('jobFileInput').click()">
+            <div class="dropzone-title">Drag &amp; drop a Job Description here</div>
+            <div class="dropzone-sub">PDF, TXT, or Markdown &mdash; or click to browse (optional, sample role is ready)</div>
+            <input type="file" id="jobFileInput" accept=".pdf,.txt,.md" class="hidden" onchange="handleJobFile(this.files[0])" />
+          </div>
+        </div>
+
+        <div id="jobPasteWrap" class="hidden" style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+          <textarea id="jobPasteText" placeholder="Paste the job description or requirements here..."></textarea>
+          <button class="btn-soft" style="align-self:flex-start;" onclick="savePastedJob()">Use This Job Description</button>
         </div>
       </div>
 
+      <hr style="border:none; border-top:1px solid var(--border);" />
+
+      <!-- STEP 2: RESUMES -->
       <div>
-        <label for="rubricId">Target Rubric ID</label>
-        <input id="rubricId" value="ai_engineer_v1" />
-      </div>
-
-      <div>
-        <label for="resumeText">Candidate Resume Text</label>
-        <textarea id="resumeText" placeholder="Paste candidate resume text here..."></textarea>
-      </div>
-
-      <button class="btn-primary" id="runBtn" onclick="runTriage()">Run LangGraph Triage</button>
-
-      <details style="margin-top:6px;">
-        <summary style="cursor:pointer; font-size:13px; color:var(--muted); font-weight:600;">Index a Custom Job Rubric (LlamaIndex)</summary>
-        <div style="margin-top:10px; display:flex; flex-direction:column; gap:10px;">
-          <input id="newRubricId" placeholder="e.g., senior_backend_v2" />
-          <textarea id="newRubricContent" style="min-height:100px;" placeholder="Paste markdown or text rubric..."></textarea>
-          <button class="btn-secondary" onclick="indexRubric()">Index Rubric into LlamaIndex</button>
-          <div id="indexMsg" class="meta-text"></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div class="step-header">
+            <span class="step-num">2</span>
+            <div>
+              <div class="step-title">Candidate Resumes</div>
+              <div class="helper">Drop one resume, multiple files, or an entire folder</div>
+            </div>
+          </div>
+          <div class="mode-switch">
+            <button class="mode-btn active" id="resUploadBtn" onclick="setResumeMode('upload')">Upload Files</button>
+            <button class="mode-btn" id="resPasteBtn" onclick="setResumeMode('paste')">Paste Text</button>
+          </div>
         </div>
-      </details>
+
+        <div id="resUploadWrap" style="margin-top:12px;">
+          <div class="dropzone" id="resDropzone">
+            <div class="dropzone-title">Drag &amp; drop resumes here</div>
+            <div class="dropzone-sub">Supports multiple PDF or TXT files at once</div>
+            <div class="action-row">
+              <button type="button" class="btn-soft" onclick="document.getElementById('resFilesInput').click()">Choose Files</button>
+              <button type="button" class="btn-soft" onclick="document.getElementById('resFolderInput').click()">Choose Folder</button>
+            </div>
+            <input type="file" id="resFilesInput" multiple accept=".pdf,.txt,.md" class="hidden" onchange="addResumeFiles(this.files)" />
+            <input type="file" id="resFolderInput" webkitdirectory directory multiple class="hidden" onchange="addResumeFiles(this.files)" />
+          </div>
+          <div id="fileChips" class="file-chips"></div>
+        </div>
+
+        <div id="resPasteWrap" class="hidden" style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+          <textarea id="resumeText" placeholder="Paste a candidate's resume here..."></textarea>
+        </div>
+
+        <div style="margin-top:12px;">
+          <div class="helper" style="margin-bottom:6px;">Or try a quick demo candidate:</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-soft" onclick="trySample('strong')">Strong Fit</button>
+            <button class="btn-soft" onclick="trySample('borderline')">Needs Review</button>
+            <button class="btn-soft" onclick="trySample('blocker')">Missing Language</button>
+            <button class="btn-soft" onclick="trySample('reject')">Not a Fit</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="screenBtn" onclick="screenCandidates()">Screen Candidates</button>
     </section>
 
-    <!-- RIGHT PANEL: RESULTS & AUDIT -->
-    <section class="panel">
+    <!-- RIGHT COLUMN: RESULTS & SAVED DECISIONS -->
+    <section class="card">
       <div class="tabs">
-        <button class="tab-btn active" id="tabResultBtn" onclick="showTab('result')">Live Triage Result</button>
-        <button class="tab-btn" id="tabAuditBtn" onclick="showTab('audit')">Audit Log (SQLite)</button>
+        <button class="tab-btn active" id="tabResultsBtn" onclick="showTab('results')">Screening Results</button>
+        <button class="tab-btn" id="tabSavedBtn" onclick="showTab('saved')">Saved Decisions</button>
       </div>
 
-      <div id="resultTab">
-        <div id="emptyState" class="meta-text" style="padding: 36px 10px; text-align:center;">
-          Select a sample resume on the left and click <strong>Run LangGraph Triage</strong> to watch the pipeline run.
+      <div id="resultsTab">
+        <div id="emptyState" style="text-align:center; padding:48px 16px; color:var(--muted); font-size:14px;">
+          Drop resumes on the left (or click a demo candidate) to see match scores, requirement checks, and any items needing your review.
         </div>
 
-        <div id="resultContent" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
-          <div class="status-banner">
+        <div id="batchContainer" class="hidden" style="margin-bottom:16px;">
+          <div class="helper" style="margin-bottom:8px; font-weight:600;">Screened Candidates (click any row for details):</div>
+          <div id="batchList" class="batch-list"></div>
+        </div>
+
+        <div id="detailContainer" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="summary-banner">
             <div>
-              <div id="resName" style="font-size:18px; font-weight:800;"></div>
-              <div id="resThread" class="meta-text"></div>
-              <div style="margin-top:8px;"><span id="resBadge" class="badge"></span></div>
+              <div id="resName" style="font-size:19px; font-weight:800;"></div>
+              <div style="margin-top:6px;"><span id="resBadge" class="badge"></span></div>
             </div>
-            <div style="text-align:right;">
-              <div class="meta-text">Weighted Score</div>
-              <div id="resScore" class="score-big">0</div>
+            <div class="score-circle">
+              <div class="helper">Match Score</div>
+              <div id="resScore" class="score-val">0%</div>
             </div>
           </div>
 
-          <!-- HITL Pause Box -->
-          <div id="hitlBox" class="hitl-box hidden">
-            <div style="font-weight:700; color:#fbbf24;">LangGraph Paused: Human-in-the-Loop Review Required</div>
-            <div id="hitlUncertainties" class="meta-text" style="color:#fde68a;"></div>
-            <input id="reviewerName" value="hiring_lead" placeholder="Reviewer name" />
-            <input id="reviewerNotes" placeholder="Decision notes (e.g., Verify RAG depth in tech screen)" />
+          <div id="reviewBox" class="review-box hidden">
+            <div style="font-weight:700; color:#92400e;">Paused for Your Review</div>
+            <div id="reviewReason" class="helper" style="color:#78350f;"></div>
+            <input id="reviewerName" value="Hiring Manager" placeholder="Your name" />
+            <input id="reviewerNotes" placeholder="Optional note (e.g., Strong Python, invite to technical screen)" />
             <div style="display:flex; gap:10px;">
-              <button class="btn-approve" onclick="submitReview('SHORTLIST')">Approve &rarr; Shortlist</button>
-              <button class="btn-reject" onclick="submitReview('REJECT')">Reject Candidate</button>
+              <button class="btn-approve" onclick="submitDecision('SHORTLIST')">Approve for Interview</button>
+              <button class="btn-reject" onclick="submitDecision('REJECT')">Pass on Candidate</button>
             </div>
           </div>
 
           <div>
-            <h3 style="font-size:14px; margin-bottom:8px;">Criterion Breakdown</h3>
+            <div style="font-size:14px; font-weight:700; margin-bottom:8px;">Requirement Breakdown</div>
             <div id="criteriaList"></div>
           </div>
 
-          <div>
-            <h3 style="font-size:14px; margin-bottom:8px;">Cited Rubric Passages (LlamaIndex Hybrid Search)</h3>
-            <div id="citationsList"></div>
-          </div>
+          <details>
+            <summary style="cursor:pointer; font-size:13px; color:var(--muted); font-weight:600;">Show Matched Job Requirements</summary>
+            <div id="citationsList" style="margin-top:10px;"></div>
+          </details>
         </div>
       </div>
 
-      <div id="auditTab" class="hidden">
+      <div id="savedTab" class="hidden">
         <table>
           <thead>
             <tr>
               <th>Candidate</th>
-              <th>Outcome</th>
-              <th>Score</th>
-              <th>Reviewer</th>
+              <th>Decision</th>
+              <th>Match</th>
+              <th>Reviewed By</th>
             </tr>
           </thead>
-          <tbody id="auditBody"></tbody>
+          <tbody id="savedBody"></tbody>
         </table>
       </div>
     </section>
   </main>
 
   <script>
+    const LABELS = {
+      SHORTLIST: "Strong Match · Shortlist",
+      PENDING_HUMAN_REVIEW: "Needs Your Review",
+      REJECT: "Not a Fit"
+    };
+
     const SAMPLES = {
       strong: `King Uzoma\nLagos, Nigeria\n3 years of AI engineering. Built and shipped Invoice Checker and Teleprompter: Smart Voice.\nSkills: Python, FastAPI, Pydantic, Instructor, Gemini, Claude, LangChain, LangGraph, LlamaIndex, RAG, pgvector, Qdrant, MCP, vLLM, LoRA, Llama, Qwen, PostgreSQL, pytest, Docker.`,
       borderline: `Adaeze Okafor\nLagos, Nigeria\n2 years of Python backend and LLM experience.\nSkills: Python, FastAPI, Gemini, Pydantic, RAG, PostgreSQL, pytest.\nBuilt internal document tools.`,
@@ -291,149 +447,238 @@
       reject: `John Doe\nRemote\n4 years of Java enterprise backend and Excel reporting.\nSkills: Java, Excel.`
     };
 
-    let currentThreadId = null;
+    let activeRubricId = "ai_engineer_v1";
+    let resumeMode = "upload";
+    let queuedFiles = [];
+    let batchResults = [];
+    let selectedIndex = 0;
 
-    function loadSample(key) {
+    function setJobMode(mode) {
+      const isUpload = mode === "upload";
+      document.getElementById("jobUploadWrap").classList.toggle("hidden", !isUpload);
+      document.getElementById("jobPasteWrap").classList.toggle("hidden", isUpload);
+      document.getElementById("jobDropBtn").classList.toggle("active", isUpload);
+      document.getElementById("jobPasteBtn").classList.toggle("active", !isUpload);
+    }
+
+    function setResumeMode(mode) {
+      resumeMode = mode;
+      const isUpload = mode === "upload";
+      document.getElementById("resUploadWrap").classList.toggle("hidden", !isUpload);
+      document.getElementById("resPasteWrap").classList.toggle("hidden", isUpload);
+      document.getElementById("resUploadBtn").classList.toggle("active", isUpload);
+      document.getElementById("resPasteBtn").classList.toggle("active", !isUpload);
+    }
+
+    function setupDropzone(el, onFiles) {
+      el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("dragover"); });
+      el.addEventListener("dragleave", () => el.classList.remove("dragover"));
+      el.addEventListener("drop", e => {
+        e.preventDefault();
+        el.classList.remove("dragover");
+        if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files);
+      });
+    }
+
+    setupDropzone(document.getElementById("jobDropzone"), files => handleJobFile(files[0]));
+    setupDropzone(document.getElementById("resDropzone"), files => addResumeFiles(files));
+
+    async function handleJobFile(file) {
+      if (!file) return;
+      const form = new FormData();
+      const id = "role_" + Date.now();
+      form.append("rubric_id", id);
+      form.append("file", file);
+      const res = await fetch("/rubrics/upload", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || "Could not read job description.");
+      activeRubricId = data.rubric_id;
+      document.getElementById("jobStatus").innerHTML = `Loaded: <strong>${file.name}</strong>`;
+    }
+
+    async function savePastedJob() {
+      const content = document.getElementById("jobPasteText").value.trim();
+      if (content.length < 20) return alert("Please paste a longer job description.");
+      const id = "role_" + Date.now();
+      const res = await fetch("/rubrics/index", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rubric_id: id, content })
+      });
+      if (!res.ok) return alert("Could not save job description.");
+      activeRubricId = id;
+      document.getElementById("jobStatus").innerHTML = `Loaded: <strong>Custom Job Description</strong>`;
+    }
+
+    function addResumeFiles(fileList) {
+      const allowed = [".pdf", ".txt", ".md"];
+      const valid = Array.from(fileList).filter(f =>
+        allowed.some(ext => f.name.toLowerCase().endsWith(ext))
+      );
+      if (!valid.length) return alert("Please choose PDF, TXT, or Markdown resume files.");
+      queuedFiles = queuedFiles.concat(valid);
+      renderChips();
+    }
+
+    function renderChips() {
+      document.getElementById("fileChips").innerHTML = queuedFiles
+        .map((f, i) => `<span class="chip">${f.name} <span style="cursor:pointer;margin-left:4px;" onclick="removeFile(${i})">&times;</span></span>`)
+        .join("");
+    }
+
+    function removeFile(idx) {
+      queuedFiles.splice(idx, 1);
+      renderChips();
+    }
+
+    async function trySample(key) {
+      setResumeMode("paste");
       document.getElementById("resumeText").value = SAMPLES[key];
+      await screenCandidates();
     }
 
-    function showTab(tab) {
-      const isResult = tab === "result";
-      document.getElementById("resultTab").classList.toggle("hidden", !isResult);
-      document.getElementById("auditTab").classList.toggle("hidden", isResult);
-      document.getElementById("tabResultBtn").classList.toggle("active", isResult);
-      document.getElementById("tabAuditBtn").classList.toggle("active", !isResult);
-      if (!isResult) loadAudit();
-    }
-
-    async function runTriage() {
-      const resumeText = document.getElementById("resumeText").value.trim();
-      const rubricId = document.getElementById("rubricId").value.trim() || "ai_engineer_v1";
-      if (resumeText.length < 20) {
-        alert("Please enter at least 20 characters of resume text (or click a sample button).");
-        return;
-      }
-      const btn = document.getElementById("runBtn");
-      btn.textContent = "Running LangGraph...";
+    async function screenCandidates() {
+      const btn = document.getElementById("screenBtn");
       btn.disabled = true;
+      btn.textContent = "Screening...";
       try {
-        const res = await fetch("/triage", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ rubric_id: rubricId, resume_text: resumeText })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Request failed");
-        renderResult(data);
-        showTab("result");
+        if (resumeMode === "upload" && queuedFiles.length > 0) {
+          const form = new FormData();
+          form.append("rubric_id", activeRubricId);
+          queuedFiles.forEach(f => form.append("files", f));
+          const res = await fetch("/triage/upload", { method: "POST", body: form });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Upload failed");
+          batchResults = data.results;
+        } else {
+          const text = document.getElementById("resumeText").value.trim();
+          if (text.length < 20) {
+            alert("Please upload resume files or paste a resume first.");
+            return;
+          }
+          const res = await fetch("/triage", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rubric_id: activeRubricId, resume_text: text })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Screening failed");
+          batchResults = [data];
+        }
+        selectedIndex = 0;
+        renderBatch();
+        showTab("results");
       } catch (err) {
-        alert("Error: " + err.message);
+        alert(err.message);
       } finally {
-        btn.textContent = "Run LangGraph Triage";
         btn.disabled = false;
+        btn.textContent = "Screen Candidates";
       }
     }
 
-    function renderResult(data) {
-      currentThreadId = data.thread_id;
+    function renderBatch() {
+      if (!batchResults.length) return;
       document.getElementById("emptyState").classList.add("hidden");
-      const container = document.getElementById("resultContent");
-      container.classList.remove("hidden");
+      const batchWrap = document.getElementById("batchContainer");
+      batchWrap.classList.toggle("hidden", batchResults.length <= 1);
 
+      document.getElementById("batchList").innerHTML = batchResults.map((r, idx) => `
+        <div class="batch-item ${idx === selectedIndex ? 'selected' : ''}" onclick="selectCandidate(${idx})">
+          <div>
+            <strong>${r.candidate_name}</strong>
+            <div class="helper">${Math.round(r.weighted_score)}% match</div>
+          </div>
+          <span class="badge badge-${r.outcome}">${LABELS[r.outcome]}</span>
+        </div>
+      `).join("");
+
+      renderDetail(batchResults[selectedIndex]);
+    }
+
+    function selectCandidate(idx) {
+      selectedIndex = idx;
+      renderBatch();
+    }
+
+    function renderDetail(data) {
+      document.getElementById("detailContainer").classList.remove("hidden");
       document.getElementById("resName").textContent = data.candidate_name;
-      document.getElementById("resThread").textContent = `Thread: ${data.thread_id} · Rubric: ${data.rubric_id}`;
-      document.getElementById("resScore").textContent = data.weighted_score.toFixed(1);
+      document.getElementById("resScore").textContent = Math.round(data.weighted_score) + "%";
 
       const badge = document.getElementById("resBadge");
-      badge.textContent = data.outcome;
+      badge.textContent = LABELS[data.outcome];
       badge.className = "badge badge-" + data.outcome;
 
-      const hitl = document.getElementById("hitlBox");
+      const reviewBox = document.getElementById("reviewBox");
       if (data.outcome === "PENDING_HUMAN_REVIEW") {
-        hitl.classList.remove("hidden");
-        document.getElementById("hitlUncertainties").textContent =
-          "Flagged uncertainties: " + (data.uncertainties.join(" | ") || "Borderline weighted score");
+        reviewBox.classList.remove("hidden");
+        document.getElementById("reviewReason").textContent =
+          data.uncertainties.join(" ") || "This candidate is a partial match and needs your quick decision.";
       } else {
-        hitl.classList.add("hidden");
+        reviewBox.classList.add("hidden");
       }
 
       document.getElementById("criteriaList").innerHTML = data.criteria.map(c => `
-        <div class="criterion">
-          <div class="criterion-top">
-            <span>${c.criterion} ${c.is_hard_blocker ? '<span style="color:#f87171;">(Hard Blocker)</span>' : ''}</span>
-            <span>${Math.round(c.met_score * 100)}% (w=${c.weight})</span>
+        <div class="req-card">
+          <div class="req-top">
+            <span>${c.criterion} ${c.is_hard_blocker ? '<span style="color:var(--red);font-size:12px;">(Required)</span>' : ''}</span>
+            <span>${Math.round(c.met_score * 100)}%</span>
           </div>
           <div class="bar-bg"><div class="bar-fill" style="width:${c.met_score * 100}%"></div></div>
-          <div class="meta-text">${c.evidence} · <em>Citation: ${c.citation}</em></div>
+          <div class="helper">${c.evidence}</div>
         </div>
       `).join("");
 
       document.getElementById("citationsList").innerHTML = data.citations.map(p => `
-        <div class="criterion">
-          <div class="criterion-top"><span>Section: ${p.section}</span><span>Score: ${p.score}</span></div>
-          <div class="meta-text">${p.text}</div>
+        <div class="req-card">
+          <div style="font-weight:700; font-size:12.5px; margin-bottom:4px;">${p.section}</div>
+          <div class="helper">${p.text}</div>
         </div>
       `).join("");
     }
 
-    async function submitReview(decision) {
-      if (!currentThreadId) return;
-      const reviewer = document.getElementById("reviewerName").value.trim() || "hiring_lead";
+    async function submitDecision(decision) {
+      const current = batchResults[selectedIndex];
+      if (!current) return;
+      const reviewer = document.getElementById("reviewerName").value.trim() || "Hiring Manager";
       const notes = document.getElementById("reviewerNotes").value.trim();
-      const res = await fetch(`/triage/${currentThreadId}/review`, {
+      const res = await fetch(`/triage/${current.thread_id}/review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision, reviewer, notes })
       });
-      const data = await res.json();
-      if (!res.ok) {
-        alert("Review error: " + (data.detail || "Unknown error"));
-        return;
-      }
-      renderResult(data);
+      const updated = await res.json();
+      if (!res.ok) return alert(updated.detail || "Could not save review.");
+      batchResults[selectedIndex] = updated;
+      renderBatch();
     }
 
-    async function indexRubric() {
-      const rubric_id = document.getElementById("newRubricId").value.trim();
-      const content = document.getElementById("newRubricContent").value.trim();
-      const msg = document.getElementById("indexMsg");
-      if (!rubric_id || content.length < 20) {
-        msg.textContent = "Provide a rubric ID and at least 20 characters.";
-        return;
-      }
-      const res = await fetch("/rubrics/index", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rubric_id, content })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        document.getElementById("rubricId").value = rubric_id;
-        msg.textContent = `Indexed ${data.chunks_indexed} chunks into '${rubric_id}'.`;
-      } else {
-        msg.textContent = "Error: " + (data.detail || "Failed");
-      }
+    function showTab(tab) {
+      const isResults = tab === "results";
+      document.getElementById("resultsTab").classList.toggle("hidden", !isResults);
+      document.getElementById("savedTab").classList.toggle("hidden", isResults);
+      document.getElementById("tabResultsBtn").classList.toggle("active", isResults);
+      document.getElementById("tabSavedBtn").classList.toggle("active", !isResults);
+      if (!isResults) loadSaved();
     }
 
-    async function loadAudit() {
+    async function loadSaved() {
       const res = await fetch("/audit");
       const rows = await res.json();
-      const body = document.getElementById("auditBody");
+      const body = document.getElementById("savedBody");
       if (!rows.length) {
-        body.innerHTML = '<tr><td colspan="4" class="meta-text">No completed triage records yet.</td></tr>';
+        body.innerHTML = '<tr><td colspan="4" class="helper">No saved decisions yet.</td></tr>';
         return;
       }
       body.innerHTML = rows.map(r => `
         <tr>
           <td><strong>${r.candidate_name}</strong></td>
-          <td><span class="badge badge-${r.outcome}">${r.outcome}</span></td>
-          <td>${Number(r.weighted_score).toFixed(1)}</td>
-          <td>${r.human_reviewer || "Auto"}</td>
+          <td><span class="badge badge-${r.outcome}">${LABELS[r.outcome] || r.outcome}</span></td>
+          <td>${Math.round(Number(r.weighted_score))}%</td>
+          <td>${r.human_reviewer || "Automatic"}</td>
         </tr>
       `).join("");
     }
-
-    loadSample("strong");
   </script>
 </body>
 </html>

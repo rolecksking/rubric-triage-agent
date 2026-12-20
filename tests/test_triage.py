@@ -124,5 +124,45 @@ def test_web_ui_served_at_root(tmp_path: Path) -> None:
     with TestClient(app) as client:
         resp = client.get("/")
         assert resp.status_code == 200
-        assert "Rubric Triage Agent" in resp.text
-        assert "Run LangGraph Triage" in resp.text
+        assert "Candidate Screener" in resp.text
+        assert "Screen Candidates" in resp.text
+
+
+def test_batch_resume_and_rubric_file_upload(tmp_path: Path) -> None:
+    app = create_app(db_path=tmp_path / "upload_audit.db")
+    with TestClient(app) as client:
+        rubric_resp = client.post(
+            "/rubrics/upload",
+            data={"rubric_id": "custom_role_1"},
+            files={"file": ("job.txt", b"We need a Python FastAPI engineer with Pydantic and RAG.", "text/plain")},
+        )
+        assert rubric_resp.status_code == 200
+        assert rubric_resp.json()["chunks_indexed"] >= 1
+
+        batch_resp = client.post(
+            "/triage/upload",
+            data={"rubric_id": "custom_role_1"},
+            files=[
+                (
+                    "files",
+                    (
+                        "strong.txt",
+                        b"King Uzoma\nLagos, Nigeria\nBuilt Invoice Checker.\nSkills: Python, FastAPI, Pydantic, Instructor, Gemini, LangChain, LangGraph, LlamaIndex, RAG, pgvector, MCP, vLLM, pytest.",
+                        "text/plain",
+                    ),
+                ),
+                (
+                    "files",
+                    (
+                        "reject.txt",
+                        b"John Doe\nRemote\nSkills: Java, Excel.",
+                        "text/plain",
+                    ),
+                ),
+            ],
+        )
+        assert batch_resp.status_code == 200
+        results = batch_resp.json()["results"]
+        assert len(results) == 2
+        assert results[0]["outcome"] == "SHORTLIST"
+        assert results[1]["outcome"] == "REJECT"
