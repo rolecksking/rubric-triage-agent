@@ -362,6 +362,33 @@
         </div>
       </div>
 
+      <details style="background:var(--soft); border:1px solid var(--border); border-radius:12px; padding:12px 14px;">
+        <summary style="cursor:pointer; font-size:13.5px; font-weight:700; color:var(--text);">
+          Screening Rules <span id="rulesSummary" style="font-weight:500; color:var(--muted);">(Fit: 80%+ · Review: 55%+)</span>
+        </summary>
+        <div style="margin-top:12px; display:flex; flex-direction:column; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:600;">
+              <span>Auto-Shortlist (Mark as Fit)</span>
+              <span id="shortlistVal" style="color:var(--green);">80%</span>
+            </div>
+            <input type="range" id="shortlistRange" min="50" max="100" value="80" oninput="syncRuleLabels()" style="padding:0; margin-top:4px;" />
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:600;">
+              <span>Minimum to Ask a Human</span>
+              <span id="reviewVal" style="color:var(--amber);">55%</span>
+            </div>
+            <input type="range" id="reviewRange" min="20" max="90" value="55" oninput="syncRuleLabels()" style="padding:0; margin-top:4px;" />
+            <div class="helper" id="bandHelper">Scores 55%–79% pause for your decision. Below 55% is Not a Fit.</div>
+          </div>
+          <label style="display:flex; align-items:flex-start; gap:8px; font-size:13px; cursor:pointer; color:var(--text);">
+            <input type="checkbox" id="reviewBlockersChk" style="width:auto; margin-top:3px;" />
+            <span>Let a human review failed "Required" items instead of auto-rejecting</span>
+          </label>
+        </div>
+      </details>
+
       <button class="btn-primary" id="screenBtn" onclick="screenCandidates()">Screen Candidates</button>
     </section>
 
@@ -541,6 +568,30 @@
       await screenCandidates();
     }
 
+    function syncRuleLabels() {
+      let shortlist = Number(document.getElementById("shortlistRange").value);
+      let review = Number(document.getElementById("reviewRange").value);
+      if (review > shortlist) {
+        review = shortlist;
+        document.getElementById("reviewRange").value = review;
+      }
+      document.getElementById("shortlistVal").textContent = shortlist + "%";
+      document.getElementById("reviewVal").textContent = review + "%";
+      document.getElementById("rulesSummary").textContent = `(Fit: ${shortlist}%+ · Review: ${review}%+)`;
+      document.getElementById("bandHelper").textContent =
+        review === shortlist
+          ? `Scores ${shortlist}%+ are Shortlisted; below ${review}% is Not a Fit.`
+          : `Scores ${review}%–${shortlist - 1}% pause for your decision. Below ${review}% is Not a Fit.`;
+    }
+
+    function getRules() {
+      return {
+        shortlist_threshold: Number(document.getElementById("shortlistRange").value),
+        review_threshold: Number(document.getElementById("reviewRange").value),
+        strict_hard_blockers: !document.getElementById("reviewBlockersChk").checked
+      };
+    }
+
     async function screenCandidates() {
       const btn = document.getElementById("screenBtn");
       btn.disabled = true;
@@ -550,9 +601,13 @@
         if (jobMode === "paste" && pastedJob.length >= 20 && pastedJob !== lastSavedJobText) {
           await savePastedJob();
         }
+        const rules = getRules();
         if (resumeMode === "upload" && queuedFiles.length > 0) {
           const form = new FormData();
           form.append("rubric_id", activeRubricId);
+          form.append("shortlist_threshold", rules.shortlist_threshold);
+          form.append("review_threshold", rules.review_threshold);
+          form.append("strict_hard_blockers", rules.strict_hard_blockers);
           queuedFiles.forEach(f => form.append("files", f));
           const res = await fetch("/triage/upload", { method: "POST", body: form });
           const data = await res.json();
@@ -567,7 +622,11 @@
           const res = await fetch("/triage", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ rubric_id: activeRubricId, resume_text: text })
+            body: JSON.stringify({
+              rubric_id: activeRubricId,
+              resume_text: text,
+              ...rules
+            })
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.detail || "Screening failed");

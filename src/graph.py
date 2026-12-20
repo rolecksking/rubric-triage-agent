@@ -27,6 +27,9 @@ class TriageState(TypedDict, total=False):
     thread_id: str
     rubric_id: str
     resume_text: str
+    shortlist_threshold: float
+    review_threshold: float
+    strict_hard_blockers: bool
     profile: CandidateProfile
     citations: List[RubricPassage]
     criteria: List[CriterionEvaluation]
@@ -96,14 +99,20 @@ class TriageWorkflow:
             state["profile"], state.get("citations", [])
         )
         weighted_score, hard_blocker = compute_weighted_score(eval_result.criteria)
+        uncertainties = list(eval_result.uncertainties)
+        if hard_blocker and not state.get("strict_hard_blockers", True):
+            uncertainties.append("A required item was flagged—left for human review.")
         outcome = decide_outcome(
             weighted_score=weighted_score,
             hard_blocker_triggered=hard_blocker,
-            uncertainties=eval_result.uncertainties,
+            uncertainties=uncertainties,
+            shortlist_threshold=state.get("shortlist_threshold", 80.0),
+            review_threshold=state.get("review_threshold", 55.0),
+            strict_hard_blockers=state.get("strict_hard_blockers", True),
         )
         return {
             "criteria": eval_result.criteria,
-            "uncertainties": eval_result.uncertainties,
+            "uncertainties": uncertainties,
             "weighted_score": weighted_score,
             "hard_blocker_triggered": hard_blocker,
             "outcome": outcome,
@@ -135,13 +144,24 @@ class TriageWorkflow:
         self.audit_logger.log(response)
         return {}
 
-    async def start(self, thread_id: str, rubric_id: str, resume_text: str) -> TriageResponse:
+    async def start(
+        self,
+        thread_id: str,
+        rubric_id: str,
+        resume_text: str,
+        shortlist_threshold: float = 80.0,
+        review_threshold: float = 55.0,
+        strict_hard_blockers: bool = True,
+    ) -> TriageResponse:
         """Start a triage run; returns final decision or PENDING_HUMAN_REVIEW if interrupted."""
         config = {"configurable": {"thread_id": thread_id}}
         initial_state: TriageState = {
             "thread_id": thread_id,
             "rubric_id": rubric_id,
             "resume_text": resume_text,
+            "shortlist_threshold": shortlist_threshold,
+            "review_threshold": review_threshold,
+            "strict_hard_blockers": strict_hard_blockers,
         }
         await self.graph.ainvoke(initial_state, config=config)
         snapshot = self.graph.get_state(config)

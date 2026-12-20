@@ -30,12 +30,18 @@ def decide_outcome(
     weighted_score: float,
     hard_blocker_triggered: bool,
     uncertainties: List[str],
+    shortlist_threshold: float = SHORTLIST_THRESHOLD,
+    review_threshold: float = REVIEW_THRESHOLD,
+    strict_hard_blockers: bool = True,
 ) -> TriageOutcome:
     """Route candidate deterministically to SHORTLIST, PENDING_HUMAN_REVIEW, or REJECT."""
-    if hard_blocker_triggered or weighted_score < REVIEW_THRESHOLD:
+    if weighted_score < review_threshold:
         return TriageOutcome.REJECT
 
-    if weighted_score >= SHORTLIST_THRESHOLD and not uncertainties:
+    if hard_blocker_triggered:
+        return TriageOutcome.REJECT if strict_hard_blockers else TriageOutcome.PENDING_HUMAN_REVIEW
+
+    if weighted_score >= shortlist_threshold and not uncertainties:
         return TriageOutcome.SHORTLIST
 
     return TriageOutcome.PENDING_HUMAN_REVIEW

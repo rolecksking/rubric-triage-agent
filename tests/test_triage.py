@@ -197,3 +197,40 @@ def test_unrelated_custom_job_does_not_score_100(tmp_path: Path) -> None:
         data = resp.json()
         assert data["outcome"] == "REJECT"
         assert data["weighted_score"] < 55.0
+
+
+def test_custom_thresholds_and_non_strict_blocker_review(tmp_path: Path) -> None:
+    app = create_app(db_path=tmp_path / "custom_rules.db")
+    with TestClient(app) as client:
+        # Candidate with ~75% score and no uncertainties becomes SHORTLIST if threshold is 70%
+        resp_low_bar = client.post(
+            "/triage",
+            json={
+                "rubric_id": "ai_engineer_v1",
+                "resume_text": (
+                    "Adaeze Okafor\nLagos, Nigeria\n"
+                    "2 years Python & LLM experience.\n"
+                    "Skills: Python, FastAPI, Gemini, Pydantic, RAG, pgvector, PostgreSQL, pytest.\n"
+                    "Built Invoice Checker."
+                ),
+                "shortlist_threshold": 70.0,
+                "review_threshold": 50.0,
+            },
+        )
+        assert resp_low_bar.status_code == 200
+        assert resp_low_bar.json()["outcome"] == "SHORTLIST"
+
+        # Failed hard blocker pauses for human review when strict_hard_blockers=False
+        resp_non_strict = client.post(
+            "/triage",
+            json={
+                "rubric_id": "ai_engineer_v1",
+                "resume_text": (
+                    "Carlos Mendez\nMadrid\n4 years AI engineering. Spanish only, no English.\n"
+                    "Skills: Python, FastAPI, Pydantic, Gemini, LangChain, LangGraph, LlamaIndex, RAG, pgvector, vLLM, Llama."
+                ),
+                "strict_hard_blockers": False,
+            },
+        )
+        assert resp_non_strict.status_code == 200
+        assert resp_non_strict.json()["outcome"] == "PENDING_HUMAN_REVIEW"

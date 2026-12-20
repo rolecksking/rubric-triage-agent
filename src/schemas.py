@@ -79,6 +79,9 @@ class TriageRequest(BaseModel):
     rubric_id: str = Field(default="ai_engineer_v1")
     candidate_id: Optional[str] = None
     resume_text: str = Field(..., min_length=20)
+    shortlist_threshold: float = Field(default=80.0, ge=0.0, le=100.0)
+    review_threshold: float = Field(default=55.0, ge=0.0, le=100.0)
+    strict_hard_blockers: bool = Field(default=True)
 
 
 class HumanReviewInput(BaseModel):

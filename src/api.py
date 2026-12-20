@@ -102,12 +102,20 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     @app.post("/triage", response_model=TriageResponse)
     async def start_triage(req: TriageRequest) -> TriageResponse:
+        if req.review_threshold > req.shortlist_threshold:
+            raise HTTPException(
+                status_code=400,
+                detail="Minimum review percentage cannot exceed the auto-shortlist percentage.",
+            )
         thread_id = req.candidate_id or str(uuid.uuid4())
         try:
             return await container.workflow.start(
                 thread_id=thread_id,
                 rubric_id=req.rubric_id,
                 resume_text=req.resume_text,
+                shortlist_threshold=req.shortlist_threshold,
+                review_threshold=req.review_threshold,
+                strict_hard_blockers=req.strict_hard_blockers,
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -115,8 +123,16 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     @app.post("/triage/upload")
     async def upload_resumes_batch(
         rubric_id: str = Form("ai_engineer_v1"),
+        shortlist_threshold: float = Form(80.0),
+        review_threshold: float = Form(55.0),
+        strict_hard_blockers: bool = Form(True),
         files: List[UploadFile] = File(...),
     ) -> Dict[str, Any]:
+        if review_threshold > shortlist_threshold:
+            raise HTTPException(
+                status_code=400,
+                detail="Minimum review percentage cannot exceed the auto-shortlist percentage.",
+            )
         results: List[TriageResponse] = []
         skipped: List[Dict[str, str]] = []
         for upload in files:
@@ -130,6 +146,9 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                     thread_id=str(uuid.uuid4()),
                     rubric_id=rubric_id,
                     resume_text=text,
+                    shortlist_threshold=shortlist_threshold,
+                    review_threshold=review_threshold,
+                    strict_hard_blockers=strict_hard_blockers,
                 )
                 results.append(res)
             except KeyError as exc:
