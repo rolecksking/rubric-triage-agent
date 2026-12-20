@@ -278,7 +278,7 @@
         <h1>Candidate Screener</h1>
         <p>Upload a job description and resumes to see who fits, what's missing, and who needs your review.</p>
       </div>
-      <span class="how-pill">Supports PDF, TXT &amp; Folder Upload</span>
+      <span class="how-pill" id="modePill">Supports PDF, TXT &amp; Folder Upload</span>
     </div>
   </header>
 
@@ -679,6 +679,17 @@
         </tr>
       `).join("");
     }
+
+    fetch("/health").then(r => r.json()).then(d => {
+      const pill = document.getElementById("modePill");
+      if (d.mode === "live_gemini") {
+        pill.textContent = "Live Gemini AI Connected";
+        pill.style.background = "#dcfce7";
+        pill.style.color = "#166534";
+      } else {
+        pill.textContent = "Offline Demo Mode (Keyword + Rubric Match)";
+      }
+    }).catch(() => {});
   </script>
 </body>
 </html>

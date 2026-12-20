@@ -78,7 +78,10 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     @app.get("/health")
     async def health() -> Dict[str, str]:
-        return {"status": "ok"}
+        from src.chains import _should_use_mock
+
+        mode = "offline" if _should_use_mock() else "live_gemini"
+        return {"status": "ok", "mode": mode}
 
     @app.post("/rubrics/index")
     async def index_rubric(req: RubricIndexRequest) -> Dict[str, Any]:

@@ -166,3 +166,34 @@ def test_batch_resume_and_rubric_file_upload(tmp_path: Path) -> None:
         assert len(results) == 2
         assert results[0]["outcome"] == "SHORTLIST"
         assert results[1]["outcome"] == "REJECT"
+
+
+def test_unrelated_custom_job_does_not_score_100(tmp_path: Path) -> None:
+    app = create_app(db_path=tmp_path / "custom_job.db")
+    with TestClient(app) as client:
+        client.post(
+            "/rubrics/index",
+            json={
+                "rubric_id": "nursing_role",
+                "content": (
+                    "Registered ICU Nurse\n"
+                    "- Valid RN nursing license and BLS/ACLS certification required\n"
+                    "- 5 years of critical care hospital bedside experience\n"
+                    "- Administering IV medications and ventilator monitoring"
+                ),
+            },
+        )
+        resp = client.post(
+            "/triage",
+            json={
+                "rubric_id": "nursing_role",
+                "resume_text": (
+                    "King Uzoma\nLagos, Nigeria\n"
+                    "AI Engineer building LLM apps with Python, FastAPI, Pydantic, and vLLM."
+                ),
+            },
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["outcome"] == "REJECT"
+        assert data["weighted_score"] < 55.0

@@ -136,6 +136,19 @@ def _mock_extract_candidate(resume_text: str) -> CandidateProfile:
         if proj.lower() in lower:
             projects.append(proj)
 
+    extra_tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9\+\#\.\-]{2,}", resume_text)
+    seen = {s.lower() for s in skills}
+    stop_words = {
+        "the", "and", "for", "with", "from", "that", "this", "have", "has",
+        "built", "using", "used", "years", "year", "work", "worked", "team",
+        "experience", "skills", "lagos", "nigeria", "remote", "present",
+    }
+    for tok in extra_tokens:
+        low = tok.lower().strip(".,-")
+        if low not in seen and low not in stop_words and len(skills) < 60:
+            seen.add(low)
+            skills.append(tok.strip(".,-"))
+
     return CandidateProfile(
         name=name,
         location=location,
@@ -152,6 +165,10 @@ def _mock_evaluate_candidate(
     profile: CandidateProfile, passages: List[RubricPassage]
 ) -> TriageEvaluationResult:
     """Deterministic rubric evaluator for offline tests and golden evals."""
+    is_default_ai_rubric = any(p.rubric_id == "ai_engineer_v1" for p in passages)
+    if not is_default_ai_rubric and passages:
+        return _mock_evaluate_dynamic_rubric(profile, passages)
+
     skills_lower = {s.lower() for s in profile.skills}
     languages_lower = {lang.lower() for lang in profile.languages}
     citation = passages[0].section if passages else "Role Overview"
@@ -254,3 +271,74 @@ def _overlap_score(candidate_skills: set[str], target_skills: set[str]) -> float
     if hits == 1:
         return 0.6
     return 0.0
+
+
+def _mock_evaluate_dynamic_rubric(
+    profile: CandidateProfile, passages: List[RubricPassage]
+) -> TriageEvaluationResult:
+    """Score any custom uploaded job description by matching its actual lines against the resume."""
+    candidate_tokens = {s.lower() for s in profile.skills}
+    candidate_tokens.update(
+        t.lower() for t in re.findall(r"[a-zA-Z0-9\+\#\.\-]{2,}", profile.summary)
+    )
+    candidate_tokens.update(lang.lower() for lang in profile.languages)
+
+    stop_words = {
+        "the", "and", "for", "with", "from", "that", "this", "have", "has", "are",
+        "you", "will", "your", "our", "must", "need", "needs", "looking", "role",
+        "work", "working", "team", "experience", "years", "year", "strong",
+        "ability", "skills", "required", "preferred", "plus", "good", "great",
+        "including", "such", "into", "over", "across", "build", "building",
+        "design", "develop", "manage", "support", "ensure", "using", "able",
+    }
+
+    req_lines: List[tuple[str, str]] = []
+    for passage in passages:
+        for raw_line in passage.text.splitlines():
+            line = raw_line.strip(" -*\t•")
+            if len(line) >= 20:
+                req_lines.append((passage.section, line))
+
+    if not req_lines:
+        req_lines = [(p.section, p.text.strip()) for p in passages if p.text.strip()]
+
+    req_lines = req_lines[:6]
+    weight = round(1.0 / max(1, len(req_lines)), 3)
+
+    criteria: List[CriterionEvaluation] = []
+    uncertainties: List[str] = []
+
+    for section, line in req_lines:
+        tokens = {
+            t.lower().strip(".,:;()[]{}\"'")
+            for t in re.findall(r"[a-zA-Z0-9\+\#\.\-]{2,}", line)
+        }
+        meaningful = {t for t in tokens if t not in stop_words and len(t) >= 3}
+        matched = sorted(meaningful & candidate_tokens)
+        ratio = len(matched) / max(1, min(len(meaningful), 5))
+        met = round(min(1.0, ratio), 2)
+
+        label = line[:68] + ("..." if len(line) > 68 else "")
+        evidence = (
+            f"Matched: {', '.join(matched[:6])}"
+            if matched
+            else "No matching keywords/skills found in resume"
+        )
+        criteria.append(
+            CriterionEvaluation(
+                criterion=label,
+                category="must_have",
+                weight=weight,
+                met_score=met,
+                evidence=evidence,
+                citation=section,
+            )
+        )
+        if 0.3 <= met < 0.7:
+            uncertainties.append(f"Partial match on '{label}' — verify depth.")
+
+    return TriageEvaluationResult(
+        criteria=criteria,
+        uncertainties=uncertainties[:2],
+        rationale="Evaluated candidate against custom uploaded job description.",
+    )
